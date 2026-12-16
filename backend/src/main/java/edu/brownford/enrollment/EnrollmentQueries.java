@@ -52,7 +52,11 @@ class EnrollmentQueries {
 
   @GetMapping("/admin/enrollments/{id}")
   Map<String, Object> review(@PathVariable String id) {
-    var row = r.one("select * from enrollments where id=?", id);
+    var row =
+        r.one(
+            "select e.*,a.name as student_name,a.university_id from enrollments e join accounts a"
+                + " on a.id=e.student where e.id=?",
+            id);
     return Map.of(
         "request",
         row,

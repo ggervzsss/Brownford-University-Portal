@@ -114,7 +114,10 @@ it.each(["STUDENT", "ADMIN", "FACULTY"])("limits navigation for %s", (kind) => {
     "fetch",
     vi.fn(() => new Promise(() => {})),
   );
-    vi.stubGlobal("matchMedia",()=>({addEventListener:vi.fn(),removeEventListener:vi.fn()}));
+  vi.stubGlobal("matchMedia", () => ({
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   const me = { id: "user", name: "User", kind } as Account;
   render(
     <MemoryRouter initialEntries={["/profile"]}>

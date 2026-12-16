@@ -90,7 +90,7 @@ public class Grading {
       require(
           r.update(
                   """
-                  update registrations set midterm=?,finals=?,result=?,encoded_by=?,encoded_at=current_timestamp,
+                  update registrations set midterm=?,finals=?,result=?,encoded_by=?,encoded_at=case when grade_state='SUBMITTED' then encoded_at else current_timestamp end,
                   grade_state=?,published_at=case when ? then current_timestamp else null end,revision=revision+1
                   where id=? and revision=? and grade_state<>'PUBLISHED' and offering in (select id from offerings where faculty=?)
                   """,
@@ -164,6 +164,22 @@ public class Grading {
         a.reason);
     r.audit(p.getName(), "CORRECTION", "registrations", id, "Requested correction", a.reason);
     r.broadcast("ADMIN", "A grade correction needs review.", "corrections", key);
+  }
+
+  @GetMapping("/api/faculty/releases")
+  Page releases(Principal p, @RequestParam Map<String, String> query) {
+    return r.page(
+        query,
+        """
+        select g.id,g.midterm,g.finals,g.result,g.published_at,g.encoded_at,a.name,a.university_id,
+        o.course,e.section_id,e.academic_year,e.semester
+        from registrations g join enrollments e on e.id=g.enrollment join accounts a on e.student=a.id
+        join offerings o on o.id=g.offering where g.encoded_by=? and g.grade_state='PUBLISHED'
+        """,
+        "university_id,name,course,section_id",
+        "published_at,name,course,academic_year",
+        "academic_year,semester",
+        p.getName());
   }
 
   static final String CHANGES =

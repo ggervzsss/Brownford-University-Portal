@@ -61,6 +61,8 @@ export function Records() {
   );
   const [period, choose] = useState("");
   const record = query.data;
+  const linkedGrade = record?.history.find((x) => x.id === search.get("id"));
+
   const title =
     student?.name +
     " · " +
@@ -87,6 +89,12 @@ export function Records() {
         <Pending query={query} />
       ) : (
         <>
+          {linkedGrade && (
+            <p className="callout" role="status">
+              {linkedGrade.course} · {linkedGrade.title} · {linkedGrade.result}{" "}
+              · {gradeRemark(linkedGrade.result)}
+            </p>
+          )}
           <section className="panel">
             <header className="row flex">
               <div>

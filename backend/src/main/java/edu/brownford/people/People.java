@@ -230,9 +230,18 @@ public class People {
     int year = Year.now().getValue() % 100;
     String candidate;
     do {
-      r.update("update identifier_counters set serial_no=serial_no+1 where prefix=? and year_code=?",prefix,year);
-      int serial=r.count("select serial_no from identifier_counters where prefix=? and year_code=?",prefix,year);
-      require(serial<=(role.equals("FACULTY")?9999:99999),"No available identifiers in this year.");
+      r.update(
+          "update identifier_counters set serial_no=serial_no+1 where prefix=? and year_code=?",
+          prefix,
+          year);
+      int serial =
+          r.count(
+              "select serial_no from identifier_counters where prefix=? and year_code=?",
+              prefix,
+              year);
+      require(
+          serial <= (role.equals("FACULTY") ? 9999 : 99999),
+          "No available identifiers in this year.");
       candidate =
           String.format(
               Locale.ROOT,

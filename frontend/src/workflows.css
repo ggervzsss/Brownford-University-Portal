@@ -485,3 +485,14 @@ td button.link {
     break-inside: avoid;
   }
 }
+@media (max-width: 520px) {
+  .shell .lesson {
+    grid-template-columns: minmax(93px, 32%) minmax(0, 1fr);
+  }
+  .shell .when {
+    font-size: 0.84rem;
+  }
+  .sheet-actions button {
+    flex: 1;
+  }
+}

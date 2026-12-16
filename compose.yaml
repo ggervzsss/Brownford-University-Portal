@@ -58,4 +58,3 @@ services:
       retries: 10
 volumes:
   database:
-

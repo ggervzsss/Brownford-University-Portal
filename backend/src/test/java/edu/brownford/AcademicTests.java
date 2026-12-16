@@ -169,6 +169,10 @@ class AcademicTests {
     finish("1.50");
     r.update("update courses set units=4,name='New title' where id='CS102'");
     r.update("update offerings set faculty='F-26-0002' where id='CS102'");
+    call(get("/api/faculty/releases?q=CS102"), "faculty", "")
+        .andExpect(jsonPath("$.total").value(1));
+    call(get("/api/faculty/releases?q=CS102"), "F-26-0002", "")
+        .andExpect(jsonPath("$.total").value(0));
     call(
             post("/api/faculty/corrections/studentCS102"),
             "F-26-0002",
@@ -233,5 +237,101 @@ class AcademicTests {
     call(get("/api/student/enrollments"), "student", "").andExpect(jsonPath("$.total").value(1));
     call(get("/api/faculty/classes/MTH101"), "faculty", "").andExpect(status().isNotFound());
     call(get("/api/faculty/classes/CS101"), "faculty", "").andExpect(jsonPath("$.total").value(2));
+  }
+
+  @Test
+  void transferredCreditsAndMultiYearMetrics() throws Exception {
+    finish("5.00");
+    r.update(
+        "insert into enrollments(id,student,section_id,status,curriculum,academic_year,semester)"
+            + " values('retry','student','CS-1A','COMPLETED','CS-2025',2027,1)");
+    r.update(
+        "insert into registrations(id,enrollment,offering,units,title,grade_state,result)"
+            + " values('again','retry','CS102',3,'Programming','PUBLISHED','2.00')");
+    call(
+            post("/api/admin/records/student/credits"),
+            "admin",
+            """
+            {"course":"CS201","reason":"Verified transfer credit"}
+            """)
+        .andExpect(status().isOk());
+    var record = performance.transcript("student");
+    assertThat(record.periods()).hasSize(2);
+    assertThat(record.periods().get("2026-1").gpa()).isEqualByComparingTo("2.375");
+    assertThat(record.periods().get("2027-1").gpa()).isEqualByComparingTo("2");
+    assertThat(record.cumulative().gpa()).isEqualByComparingTo("2.3");
+    assertThat(record.cumulative().attempted()).isEqualTo(15);
+    assertThat(record.cumulative().earned()).isEqualTo(15);
+    assertThat(record.cumulative().failed()).isEqualTo(3);
+    assertThat(record.eligible()).isTrue();
+  }
+
+  @Test
+  void concurrentPermissionAppliesOnlyToReviewPairs() throws Exception {
+    r.update("insert into plan_rules values('CS102','CS101','REVIEW','PRIOR')");
+    r.update("insert into plan_rules values('CS102','GE101','COREQUISITE','COREQUISITE')");
+    r.update("update calendar_settings set allow_review=false");
+    call(post("/api/student/enrollments"), "newstudent", REQUEST).andExpect(status().isConflict());
+    r.update("update calendar_settings set allow_review=true");
+    r.update("update plan_rules set kind='PRIOR' where assignment='CS102' and needed='GE101'");
+    call(post("/api/student/enrollments"), "newstudent", REQUEST).andExpect(status().isConflict());
+    r.update(
+        "update plan_rules set kind='COREQUISITE' where assignment='CS102' and needed='GE101'");
+    call(post("/api/student/enrollments"), "newstudent", REQUEST).andExpect(status().isOk());
+  }
+
+  @Test
+  void accessAndReset() throws Exception {
+    String profile =
+        """
+        {"first_name":"Test","last_name":"Case","username":"tester","email":"tester@example.org","kind":"FACULTY","active":true,"password":"Test-account-257"}
+        """;
+    call(post("/api/admin/accounts"), "admin", profile)
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.university_id")
+                .value(org.hamcrest.Matchers.matchesPattern("F-[0-9]{2}-[0-9]{4}")));
+    var a = r.one("select * from accounts where username='tester'");
+    assertThat(a.get("id")).isNotEqualTo(a.get("university_id"));
+    assertThat(a.get("password_hash")).isNotEqualTo("Test-account-257");
+    call(
+            put("/api/admin/accounts"),
+            "admin",
+            profile
+                .replace("{", "{\"id\":\"" + a.get("id") + "\",\"reason\":\"Verified identity\",")
+                .replace("Test-account-257", "Changed-pass-987"))
+        .andExpect(status().isOk());
+    assertThat(r.count("select revision from accounts where username='tester'")).isEqualTo(1);
+    assertThat(r.count("select count(*) from events where message like '%Changed-pass%'")).isZero();
+    call(get("/api/admin/openapi"), "admin", "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.paths").exists());
+  }
+
+  @Test
+  void notificationsStayPrivate() throws Exception {
+    r.notifyUser("student", "Private notice", "profile");
+    var key = (String) r.one("select id from notices where message='Private notice'").get("id");
+    call(delete("/api/notices/" + key), "newstudent", "").andExpect(status().isOk());
+    assertThat(r.count("select count(*) from notices where id=? and not removed", key))
+        .isEqualTo(1);
+    call(put("/api/notices/" + key), "student", "").andExpect(status().isOk());
+    call(delete("/api/notices/all"), "student", "").andExpect(status().isOk());
+    assertThat(r.count("select count(*) from notices where id=? and removed", key)).isEqualTo(1);
+  }
+
+  @Test
+  void staleGradesAndDeadlines() throws Exception {
+    var payload =
+        """
+        {"state":"DRAFT","entries":[{"id":"studentCS101","revision":0,"midterm":"1.75"}]}
+        """;
+    call(put("/api/faculty/grades"), "faculty", payload).andExpect(status().isOk());
+    call(put("/api/faculty/grades"), "faculty", payload).andExpect(status().isConflict());
+    r.update(
+        "update terms set begins=date '2020-01-01',grade_due=date '2020-02-01' where"
+            + " academic_year=2026");
+    call(put("/api/faculty/grades"), "faculty", payload.replace("\"revision\":0", "\"revision\":1"))
+        .andExpect(status().isConflict());
   }
 }

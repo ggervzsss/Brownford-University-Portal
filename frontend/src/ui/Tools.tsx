@@ -97,6 +97,7 @@ export function Select({
     <label>
       {label}
       <select
+        key={onChange ? name : name + options.length}
         name={name}
         required={!optional}
         {...(onChange

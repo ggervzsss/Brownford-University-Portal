@@ -12,7 +12,9 @@ const client = new QueryClient({
     queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: false },
   },
 });
-const Portal=lazy(()=>import("./Portal").then(m=>({default:m.Portal})))
+const Portal = lazy(() =>
+  import("./Portal").then((m) => ({ default: m.Portal })),
+);
 
 function App() {
   const [data, setData] = useState<Workspace>();
@@ -55,7 +57,11 @@ function App() {
   if (demo === undefined)
     return <main className="loading">Opening Brownford…</main>;
   if (!data) return <Login demo={demo} refresh={refresh} />;
-  return <Suspense fallback={<main className="loading">Opening your portal…</main>}><Portal data={data} refresh={refresh} /></Suspense>;
+  return (
+    <Suspense fallback={<main className="loading">Opening your portal…</main>}>
+      <Portal data={data} refresh={refresh} />
+    </Suspense>
+  );
 }
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>

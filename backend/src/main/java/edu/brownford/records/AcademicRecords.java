@@ -80,9 +80,9 @@ class AcademicRecords {
         r.rows(
             draft
                 ? "select d.* from dependencies d join plan p on d.course=p.course where"
-                      + " p.curriculum=?"
+                    + " p.curriculum=?"
                 : "select p.course,d.* from plan p join plan_rules d on d.assignment=p.id where"
-                      + " p.curriculum=?",
+                    + " p.curriculum=?",
             id));
   }
 }

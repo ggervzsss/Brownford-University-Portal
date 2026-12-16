@@ -63,6 +63,9 @@ function RecordReview({
           <h2>
             {e.section_id} · {periodName(e)}
           </h2>
+          <p>
+            {e.student_name} · {e.university_id}
+          </p>
           <a href={"#/records?id=" + e.student}>View student record</a>
         </div>
         <Status value={e.status} />
@@ -197,6 +200,7 @@ export function EnrollmentPage() {
     report([]);
   }
   async function batch(url: string, payload: unknown) {
+    if (sending) return;
     send(true);
     fail("");
     try {
@@ -314,7 +318,22 @@ export function EnrollmentPage() {
                 <div>
                   {s.capacity - s.occupied} available seats
                   <small>
-                    {s.assigned} of {s.planned} instructors assigned
+                    {s.assigned} of {s.planned} courses staffed
+                  </small>
+                  <small>
+                    {g.items.find(
+                      (e) =>
+                        e.section_id === s.id &&
+                        ["PENDING", "APPROVED", "COMPLETED"].includes(e.status),
+                    )?.status ??
+                      (!s.accepting
+                        ? "Registration closed"
+                        : s.occupied >= s.capacity
+                          ? "At capacity"
+                          : previous?.next &&
+                              previous.next !== s.level_no + "-" + s.semester
+                            ? "Earlier requirements outstanding"
+                            : "Review course eligibility")}
                   </small>
                 </div>
                 <button

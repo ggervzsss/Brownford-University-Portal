@@ -114,13 +114,35 @@ function Sheet({
       )
         e.preventDefault();
     }
+    function guard(e: Event) {
+      const target = e.target as HTMLElement;
+      if (
+        !target.matches(
+          'select[name="period"],select[name="offering"],button.logout',
+        )
+      )
+        return;
+      if (!window.confirm("Discard unsaved grade changes?")) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (target instanceof HTMLSelectElement)
+          target.value =
+            target.name === "period"
+              ? period!.academic_year + "-" + period!.semester
+              : item.id;
+      }
+    }
+    document.addEventListener("change", guard, true);
+    document.addEventListener("click", guard, true);
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", protect, true);
     return () => {
+      document.removeEventListener("change", guard, true);
+      document.removeEventListener("click", guard, true);
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", protect, true);
     };
-  }, [dirty]);
+  }, [dirty, period, item.id]);
   async function persist(state: string) {
     const entries = grid.items
       .filter((x) =>
@@ -249,6 +271,21 @@ function Sheet({
                             {x.grade_state === "DRAFT" ? (
                               <select
                                 aria-label={x.name + " " + k}
+                                onKeyDown={(event) => {
+                                  if (event.key !== "Enter") return;
+                                  const cells = Array.from(
+                                    event.currentTarget
+                                      .closest("table")!
+                                      .querySelectorAll("select"),
+                                  );
+                                  const index = cells.indexOf(
+                                    event.currentTarget,
+                                  );
+                                  event.preventDefault();
+                                  cells[
+                                    index + (event.shiftKey ? -1 : 1)
+                                  ]?.focus();
+                                }}
                                 value={values[k] ?? ""}
                                 onChange={(e) =>
                                   set({
@@ -362,6 +399,37 @@ function Sheet({
           "No enrolled students yet.",
         )
       )}
+      <CorrectionRequest correction={correction} edit={edit} />{" "}
+    </div>
+  );
+}
+type Released = Pick<
+  Roster,
+  | "id"
+  | "name"
+  | "midterm"
+  | "finals"
+  | "result"
+  | "university_id"
+  | "published_at"
+  | "encoded_at"
+> & {
+  section_id: string;
+  course: string;
+  academic_year: number;
+  semester: number;
+};
+function CorrectionRequest({
+  correction,
+  edit,
+}: {
+  correction?: Pick<Roster, "name" | "midterm" | "finals" | "id">;
+  edit: (arg: undefined) => void;
+}) {
+  const { save } = usePortal();
+  return (
+    <>
+      {" "}
       {correction && (
         <Modal
           title={"Correct " + correction.name}
@@ -396,7 +464,52 @@ function Sheet({
           </Form>
         </Modal>
       )}
-    </div>
+    </>
+  );
+}
+function ReleasedMarks() {
+  const g = useGrid<Released>("/faculty/releases", "published_at", "desc");
+  const [selected, edit] = useState<Released>();
+  return (
+    <>
+      <div className="tools">{g.search}</div>
+      <p className="note">
+        Your published grades remain available here after a teaching assignment
+        changes.
+      </p>
+      {g.render(
+        {
+          name: "Student",
+          course: "Class",
+          academic_year: "Period",
+          _r: "Rating",
+          published_at: "Published",
+          _: "",
+        },
+        (x) => (
+          <tr key={x.id}>
+            <td>
+              {x.name}
+              <small>{x.university_id}</small>
+            </td>
+            <td>
+              {x.course}
+              <small>{x.section_id}</small>
+            </td>
+            <td>{periodName(x)}</td>
+            <td>{x.result}</td>
+            <td>{x.published_at ? stamp(x.published_at) : "Imported"}</td>
+            <td>
+              <button className="link" onClick={() => edit(x)}>
+                Request correction
+              </button>
+            </td>
+          </tr>
+        ),
+        "No released marks yet.",
+      )}
+      <CorrectionRequest correction={selected} edit={edit} />
+    </>
   );
 }
 type Revision = {
@@ -406,6 +519,11 @@ type Revision = {
   course: string;
   section_id: string;
   old_result: string;
+  old_midterm: string;
+  old_finals: string;
+  midterm: string;
+  finals: string;
+  requested_by: string;
   result: string;
   created: string;
   decision: string;
@@ -424,8 +542,27 @@ export function Corrections() {
     "desc",
   );
   const [change, set] = useState<Revision>();
+  const [history, toggle] = useState(false);
+  const tabs = !admin && (
+    <div className="tabs">
+      <button aria-pressed={!history} onClick={() => toggle(false)}>
+        Correction history
+      </button>
+      <button aria-pressed={history} onClick={() => toggle(true)}>
+        My published grades
+      </button>
+    </div>
+  );
+  if (history && !admin)
+    return (
+      <section className="panel">
+        {tabs}
+        <ReleasedMarks />
+      </section>
+    );
   return (
     <section className="panel">
+      {tabs}
       <div className="tools">
         {g.search}
         {g.filter("decision", "Decision", ["PENDING", "APPROVED", "DECLINED"])}
@@ -486,6 +623,10 @@ export function Corrections() {
             <p>
               {change.course} · {change.university_id} · {change.old_result} →{" "}
               {change.result}
+            </p>
+            <p>
+              Midterm {change.old_midterm} → {change.midterm} · Finals{" "}
+              {change.old_finals} → {change.finals}
             </p>
             <p>{change.reason}</p>
             <Select
@@ -561,6 +702,8 @@ export function Teaching({ mode }: { mode: string }) {
       )}
       {!faculty ? (
         <p>Choose a faculty member to see their teaching load.</p>
+      ) : admin && !account.data ? (
+        <Pending query={account} />
       ) : !data ? (
         <Pending query={query} />
       ) : !item ? (
@@ -575,7 +718,9 @@ export function Teaching({ mode }: { mode: string }) {
       ) : (
         <>
           <header className="row flex">
-            <h2>{title}</h2>
+            <h2>
+              {mode === "schedule" && !student ? "Teaching schedule" : title}
+            </h2>
             <Downloads
               title={title}
               subtitle={

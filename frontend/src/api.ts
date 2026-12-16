@@ -202,6 +202,15 @@ export async function request<T = void>(
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
+    if (
+      res.status === 403 &&
+      path !== "/login" &&
+      method !== "GET" &&
+      !(await session()).authenticated
+    ) {
+      window.dispatchEvent(new Event("session-expired"));
+      throw new Error("Please sign in again.");
+    }
     if (res.status === 429)
       throw new Error(
         "Too many attempts. Wait one minute before trying again.",

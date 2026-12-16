@@ -57,7 +57,9 @@ export function Home() {
     r = records.data;
   if (!d && !a) return <Pending query={admin ? summary : load} />;
   const units = d?.courses.reduce((n, c) => n + c.units, 0);
-  const current = queue.data?.items[0];
+  const current =
+    queue.data?.items.find((x) => x.status === "APPROVED") ??
+    queue.data?.items[0];
   const heading = a
     ? a.pending + " pending " + (a.pending === 1 ? "request" : "requests")
     : student
