@@ -14,6 +14,16 @@ async function logout(page: Page) {
   await expect(page.locator("#username")).toBeVisible();
 }
 async function scan(page: Page) {
+  // Measure the settled text colors after the entrance transition.
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    );
+  });
   const result = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -36,6 +46,10 @@ test("sign in, gallery, accessible dashboard and mobile navigation", async ({
   await page.getByLabel("Next photo").click();
   await expect(page.getByText("University Green")).toBeVisible();
   await scan(page);
+  await page.locator("#username").fill("student");
+  await page.locator("#password").fill("wrong password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Check your ID");
   await login(page, "student");
   await expect(page.getByText("Introduction to Computing")).toBeVisible();
   await scan(page);
@@ -54,6 +68,12 @@ test("registrar creates student, student requests a class, registrar approves an
   const id = "S-" + Date.now();
   const name = "Demo " + id;
   await login(page, "admin");
+  await page.getByText("Academic catalog", { exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Name" })).toBeVisible();
+  await page.getByRole("button", { name: "Extra meetings" }).click();
+  await page.getByRole("button", { name: "Add extra meeting" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Offering")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByText("People", { exact: true }).click();
   await page.getByRole("button", { name: "Add account" }).click();
   const dialog = page.getByRole("dialog");

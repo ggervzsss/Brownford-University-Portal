@@ -77,7 +77,8 @@ export const stamp = (date: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
-export const pretty = (s: string) => s[0] + s.slice(1).toLowerCase();
+export const pretty = (s: string) =>
+  s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 export function Status({ value }: { value: string }) {
   return <span className={"status " + value}>{pretty(value)}</span>;
 }

@@ -82,6 +82,9 @@ export function Portal({
   const title = useRef<HTMLHeadingElement>(null);
   const unread = data.notices.filter((n) => !n.seen).length;
   useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 901px)");
+    const closeDrawer = () => setOpen(false);
+    desktop.addEventListener("change", closeDrawer);
     function changed() {
       setRoute(location.hash.slice(1));
       setOpen(false);
@@ -94,6 +97,7 @@ export function Portal({
     window.addEventListener("hashchange", changed);
     window.addEventListener("keydown", escape);
     return () => {
+      desktop.removeEventListener("change", closeDrawer);
       window.removeEventListener("hashchange", changed);
       window.removeEventListener("keydown", escape);
     };

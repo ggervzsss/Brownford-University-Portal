@@ -111,7 +111,7 @@ export function RequestForm({ batch = false }: { batch?: boolean }) {
                 {c.name} · {c.units} units
                 <small>
                   {o.course} · {days[o.weekday]} {o.starts}–{o.ends} ·{" "}
-                  {o.instructor}
+                  {o.instructor} · {o.room}
                 </small>
                 {(d.meetings ?? [])
                   .filter((m) => m.offering === o.id)
