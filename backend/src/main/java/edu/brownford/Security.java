@@ -24,7 +24,9 @@ class Security {
     return login -> {
       var users =
           r.rows(
-              "select * from accounts where lower(id)=lower(?) or lower(email)=lower(?)",
+              "select * from accounts where username=lower(?) or lower(email)=lower(?) or"
+                  + " university_id=upper(?)",
+              login.trim(),
               login.trim(),
               login.trim());
       if (users.size() != 1) throw new UsernameNotFoundException("Unknown account");
@@ -51,6 +53,10 @@ class Security {
                     .hasRole("STUDENT")
                     .anyRequest()
                     .authenticated())
+        .addFilterBefore(
+            new LoginThrottle(),
+            org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
+                .class)
         .formLogin(
             form ->
                 form.loginProcessingUrl("/api/login")
@@ -61,15 +67,39 @@ class Security {
                                   "revision",
                                   r.one("select revision from accounts where id=?", user.getName())
                                       .get("revision"));
-                          r.event(user.getName(), "Signed in");
+                          r.update(
+                              "update accounts set last_login=current_timestamp where id=?",
+                              user.getName());
+                          r.audit(
+                              user.getName(),
+                              "AUTH",
+                              "accounts",
+                              user.getName(),
+                              "Signed in",
+                              null);
                           res.setStatus(204);
                         })
-                    .failureHandler((req, res, error) -> res.setStatus(401)))
+                    .failureHandler(
+                        (req, res, error) -> {
+                          r.audit("anonymous", "AUTH", "session", null, "Login failed", null);
+                          res.setStatus(401);
+                        }))
         .logout(
             logout ->
                 logout
                     .logoutUrl("/api/logout")
-                    .logoutSuccessHandler((req, res, user) -> res.setStatus(204)))
+                    .logoutSuccessHandler(
+                        (req, res, user) -> {
+                          if (user != null)
+                            r.audit(
+                                user.getName(),
+                                "AUTH",
+                                "accounts",
+                                user.getName(),
+                                "Signed out",
+                                null);
+                          res.setStatus(204);
+                        }))
         .exceptionHandling(
             errors -> errors.authenticationEntryPoint((req, res, e) -> res.setStatus(401)))
         .addFilterBefore(
