@@ -1,0 +1,487 @@
+:root {
+  --space: 1rem;
+  --curve: 12px;
+  --surface: white;
+  --brown-deep: #391912;
+  --soft: #f8f6f1;
+  --line: 1px solid var(--edge);
+  --shadow: 0 12px 36px #3919121c;
+  --motion: 180ms;
+  --focus: #915616;
+}
+:focus-visible {
+  outline-color: var(--focus);
+}
+aside :focus-visible {
+  outline-color: #edca95;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+button:disabled {
+  cursor: not-allowed;
+}
+.shell {
+  --rail: 264px;
+}
+aside .brand {
+  margin-bottom: 28px;
+}
+aside nav {
+  gap: 2px;
+}
+.shell nav a,
+.logout {
+  min-height: 44px;
+  font-size: 0.91rem;
+  padding: 10px 12px;
+}
+aside nav a[href="#/notifications"] {
+  margin-top: 18px;
+}
+.period-line,
+.actions,
+.tools,
+.downloads,
+.progress {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.period-line {
+  justify-content: space-between;
+  margin: 8px 0;
+  color: var(--muted);
+}
+.period-line strong {
+  color: var(--ink);
+}
+.flex {
+  flex-wrap: wrap;
+}
+.tools,
+.actions:has(label) {
+  align-items: flex-end;
+}
+.tools {
+  gap: 14px;
+  margin: 0 0 18px;
+}
+.tools > label,
+.actions > label {
+  flex: 1 1 125px;
+  max-width: 300px;
+  min-width: 0;
+  font-size: 0.83rem;
+  color: #554038;
+}
+.tools > label:has(input[type="number"]) {
+  max-width: 130px;
+}
+.tools .search {
+  flex-basis: 190px;
+}
+.tools > button.primary,
+.tools > .downloads {
+  margin-left: auto;
+}
+.tools input,
+.tools select,
+.actions select,
+.actions input {
+  min-height: 44px;
+  font-size: 0.94rem;
+  font-weight: 450;
+  margin-top: 5px;
+}
+.actions > * {
+  max-width: 100%;
+}
+.downloads {
+  gap: 3px;
+  color: var(--seal);
+}
+.downloads button {
+  font-size: 0.78rem;
+  padding: 0 6px;
+  letter-spacing: 0.02em;
+  border-radius: 6px;
+}
+.downloads button:hover {
+  background: var(--soft);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.pair legend {
+  margin: 8px 0;
+}
+dialog:has(.pair) {
+  width: min(93vw, 650px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog input[readonly] {
+  background: #f4f0eb;
+  color: #5e5048;
+}
+dialog label [role="alert"] {
+  display: block;
+  margin: 6px 0;
+}
+dialog {
+  overflow-wrap: anywhere;
+  max-height: 90dvh;
+}
+dialog form.stack {
+  gap: 14px;
+}
+.stats {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  margin: 16px 0 26px;
+  border-block: var(--line);
+  padding: 20px 0;
+  gap: 16px 0;
+}
+.stats div {
+  flex: 1 1 auto;
+  min-width: 95px;
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 0 20px;
+  border-left: var(--line);
+  gap: 4px;
+}
+.stats div:first-child {
+  border: none;
+  padding-left: 0;
+}
+.stats dt {
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.stats dd {
+  margin: 0;
+  font: 560 1.7rem/1.15 var(--serif);
+  letter-spacing: -0.03em;
+  color: var(--seal);
+}
+.popover {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  width: min(380px, 89vw);
+  box-shadow: var(--shadow);
+  z-index: 5;
+  max-height: 75vh;
+  overflow: auto;
+}
+.bell-wrap {
+  position: relative;
+}
+.topbar .popover .row {
+  gap: 12px;
+}
+.shell .notice {
+  overflow-wrap: anywhere;
+}
+.notice small {
+  margin-top: 6px;
+}
+.panel > .record:first-child {
+  border-top: 0;
+}
+.progress {
+  margin: 14px 0;
+}
+progress {
+  height: 10px;
+  accent-color: var(--olive);
+  max-width: 100%;
+  width: 110px;
+}
+.progress progress {
+  flex: 1;
+}
+.status.PUBLISHED,
+.status.ASSIGNED {
+  background: #e6efdf;
+  color: #35532c;
+}
+.note {
+  margin: 12px 0;
+}
+.callout {
+  background: #fcf1da;
+  border-left: 3px solid var(--gold);
+  padding: 14px 16px;
+  color: #69431e;
+}
+.attention {
+  color: #8e4b10;
+  font-weight: 700;
+}
+.scroll-list {
+  overflow: auto;
+  max-height: 240px;
+}
+.wrap,
+td.wrap {
+  white-space: normal;
+  min-width: 150px;
+  max-width: 310px;
+  overflow-wrap: anywhere;
+}
+.table-wrap:focus-visible {
+  outline-offset: 1px;
+}
+th button {
+  font-weight: 600;
+  font-size: inherit;
+  min-height: 36px;
+}
+th {
+  padding-block: 7px;
+  color: #5c4c42;
+}
+td button.link {
+  min-height: 32px;
+}
+.table-wrap table tr:last-child td {
+  border-bottom: 0;
+}
+.pager {
+  margin-top: 12px;
+  border-top: var(--line);
+}
+.term-report,
+.plan-year,
+.comparison {
+  border-top: var(--line);
+  padding: 22px 0 10px;
+}
+.term-report > .row {
+  margin-bottom: 14px;
+}
+.plan-year h3,
+.comparison h3 {
+  font: 550 1.6rem var(--serif);
+  color: var(--seal);
+}
+.plan-year h4 {
+  margin-bottom: 12px;
+}
+.week {
+  display: flex;
+  gap: 1px;
+  background: var(--edge);
+  overflow: auto;
+  border: var(--line);
+  border-radius: var(--curve);
+}
+.week section {
+  flex: 1 0 126px;
+  background: var(--surface);
+  min-height: 200px;
+}
+.week h3 {
+  font-size: 0.84rem;
+  background: var(--soft);
+  padding: 12px;
+  text-align: center;
+}
+.week article {
+  padding: 10px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.84rem;
+  margin: 10px 6px;
+  background: #f7eee3;
+  border-left: 3px solid var(--gold);
+}
+.week section:nth-child(even) article {
+  border-color: var(--olive);
+  background: #f2f6ef;
+}
+.week article small {
+  color: #57483e;
+}
+.sheet-actions {
+  position: sticky;
+  bottom: 0;
+  background: white;
+  padding-block: 12px;
+  border-top: var(--line);
+}
+.sheet td select {
+  padding: 7px 9px;
+  min-width: 84px;
+}
+.skeleton {
+  display: grid;
+  gap: 16px;
+  margin: 18px 0;
+}
+.skeleton i {
+  height: 26px;
+  background: #efe9e0;
+  border-radius: 6px;
+  animation: wait 1s ease-in-out infinite alternate;
+}
+.skeleton i:nth-child(2) {
+  width: 82%;
+}
+.skeleton i:last-child {
+  width: 63%;
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (max-width: 1100px) {
+  .shell {
+    --rail: 232px;
+  }
+  .shell nav a {
+    gap: 10px;
+    padding-inline: 9px;
+  }
+  .content {
+    padding-inline: 3.5%;
+  }
+}
+@media (max-width: 760px) {
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats div:nth-child(odd) {
+    border-left: none;
+    padding-left: 0;
+  }
+  .stats div {
+    padding: 0 8px 0 14px;
+  }
+  .stats dd {
+    font-size: 1.38rem;
+  }
+  .period-line {
+    gap: 4px;
+    font-size: 0.86rem;
+  }
+  .tabs {
+    gap: 0;
+  }
+  .tools > button.primary,
+  .tools > .downloads {
+    margin-left: 0;
+  }
+  .tools,
+  .actions {
+    gap: 10px;
+  }
+  .popover {
+    position: fixed;
+    right: 4vw;
+    top: 64px;
+    width: 92vw;
+  }
+  .sheet tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 15px 0;
+    border-bottom: var(--line);
+  }
+  .sheet td {
+    padding: 0;
+    border: none;
+    white-space: normal;
+  }
+  .sheet thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    overflow: hidden;
+  }
+  .sheet td:first-child,
+  .sheet td:nth-child(8) {
+    grid-column: span 2;
+  }
+  .sheet td:nth-child(2):before {
+    content: "Midterm";
+  }
+  .sheet td:nth-child(3):before {
+    content: "Finals";
+  }
+  .sheet td:nth-child(4):before {
+    content: "Computed ";
+  }
+  .sheet td:nth-child(5):before {
+    content: "Rating ";
+  }
+  .sheet table,
+  .sheet tbody {
+    display: block;
+  }
+}
+@media (max-width: 520px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  dialog {
+    padding: 18px;
+  }
+  .tools .search,
+  .tools > label,
+  .actions > label {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .tools > label:has(input[type="number"]) {
+    max-width: none;
+  }
+  .panel .tabs button {
+    font-size: 0.85rem;
+  }
+  .panel .lesson {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .shell .topbar > span {
+    font-size: 0.78rem;
+  }
+}
+@media print {
+  .tools,
+  .downloads,
+  .pager,
+  .sheet-actions,
+  .popover {
+    display: none;
+  }
+  .content {
+    padding: 0;
+  }
+  th button {
+    display: inline !important;
+  }
+  .panel {
+    break-inside: auto;
+  }
+  .table-wrap tr {
+    break-inside: avoid;
+  }
+}

@@ -4,6 +4,14 @@ import { useEffect, useState } from "react";
 import { Login } from "./Login";
 import { request, session, type Workspace } from "./api";
 import "./portal.css";
+import "./workflows.css";
+import { HashRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+const client = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: false },
+  },
+});
 import { Portal } from "./Portal";
 
 function App() {
@@ -14,18 +22,21 @@ function App() {
     const auth = await session();
     setDemo(auth.demo);
     if (auth.authenticated) {
-      const records = await request<Workspace>("/workspace");
-      setData({
-        ...records,
-        accounts: records.accounts ?? [],
-        enrollments: records.enrollments ?? [],
-        events: records.events ?? [],
-      });
-    } else setData(undefined);
+      const [me, terms] = await Promise.all([
+        request<Workspace["me"]>("/me"),
+        request<Workspace["terms"]>("/terms"),
+      ]);
+      setData({ me, terms });
+      await client.invalidateQueries();
+    } else {
+      client.clear();
+      setData(undefined);
+    }
   }
   useEffect(() => {
     refresh().catch(() => setOffline(true));
     const expired = () => {
+      client.clear();
       setData(undefined);
       location.hash = "";
     };
@@ -46,4 +57,10 @@ function App() {
   if (!data) return <Login demo={demo} refresh={refresh} />;
   return <Portal data={data} refresh={refresh} />;
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={client}>
+    <HashRouter>
+      <App />
+    </HashRouter>
+  </QueryClientProvider>,
+);

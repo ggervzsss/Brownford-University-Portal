@@ -1,4 +1,3 @@
-import { Home, Profile, Notifications } from "./Overview";
 import { useState, useEffect, useRef } from "react";
 import {
   Bell,
@@ -23,10 +22,25 @@ import {
 import { request, type Workspace } from "./api";
 import { Brand, pretty } from "./components";
 import { Context } from "./context";
-import { Academic } from "./Academic";
-import { Admin } from "./Admin";
+import { useLocation } from "react-router-dom";
+import { useRead, keyOf } from "./context";
+import type { Inbox } from "./api";
+import { Notifications, Activity } from "./features/Inbox";
+import { Home } from "./features/Home";
+import { Profile } from "./features/Profile";
+import { People } from "./features/People";
+import { Catalog } from "./features/Catalog";
+import { Scheduling } from "./features/Scheduling";
+import { EnrollmentPage } from "./features/Enrollment";
+import { Records } from "./features/Records";
+import { Teaching, Corrections } from "./features/Teaching";
+import { Calendar } from "./features/Calendar";
+import { CalendarRange, FilePenLine, CalendarClock } from "lucide-react";
 
 const pages = {
+  calendar: ["Academic terms", CalendarRange],
+  scheduling: ["Sections & schedules", CalendarClock],
+  corrections: ["Grade corrections", FilePenLine],
   home: ["Overview", LayoutDashboard],
   schedule: ["Schedule", CalendarDays],
   enrollment: ["Enrollment", ClipboardList],
@@ -45,11 +59,14 @@ const pages = {
 type Page = keyof typeof pages;
 const routes: Record<string, Page[]> = {
   STUDENT: ["enrollment", "schedule", "grades"],
-  FACULTY: ["schedule", "classes", "grading", "workload"],
+  FACULTY: ["schedule", "classes", "grading", "corrections", "workload"],
   ADMIN: [
     "enrollments",
     "accounts",
     "catalog",
+    "calendar",
+    "scheduling",
+    "corrections",
     "records",
     "workload",
     "activity",
@@ -69,7 +86,18 @@ export function Portal({
     "notifications",
     "profile",
   ];
-  const [route, setRoute] = useState(location.hash.slice(1));
+  const route = useLocation().pathname.replace(/^\//, "");
+  const [periodKey, choose] = useState("");
+  const queryPeriod = new URLSearchParams(useLocation().search).get("period");
+  useEffect(() => {
+    if (queryPeriod) choose(queryPeriod);
+  }, [queryPeriod]);
+  const period =
+    data.terms.find((t) => keyOf(t) === periodKey) ??
+    data.terms.find((t) => t.selected) ??
+    data.terms[0];
+  const [inbox, toggle] = useState(false);
+  const notices = useRead<Inbox>("/notices?dir=desc&size=5", 30000);
   const page = navigation.find((n) => n === route) ?? "home";
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,19 +108,22 @@ export function Portal({
     if (open) sidebar.current?.querySelector("a")?.focus();
   }, [open]);
   const title = useRef<HTMLHeadingElement>(null);
-  const unread = data.notices.filter((n) => !n.seen).length;
+  const unread = notices.data?.unread ?? 0;
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 901px)");
     const closeDrawer = () => setOpen(false);
     desktop.addEventListener("change", closeDrawer);
     function changed() {
-      setRoute(location.hash.slice(1));
+      toggle(false);
       setOpen(false);
       setError("");
       window.scrollTo(0, 0);
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        toggle(false);
+      }
     }
     window.addEventListener("hashchange", changed);
     window.addEventListener("keydown", escape);
@@ -133,7 +164,16 @@ export function Portal({
     }
   }
   return (
-    <Context.Provider value={{ data, save, busy, error }}>
+    <Context.Provider
+      value={{
+        data,
+        save,
+        busy,
+        error,
+        period,
+        setPeriod: (t) => choose(keyOf(t)),
+      }}
+    >
       <div className="shell">
         {open && (
           <button
@@ -150,7 +190,7 @@ export function Portal({
               return (
                 <a
                   key={n}
-                  href={"#" + n}
+                  href={"#/" + n}
                   aria-current={n === page ? "page" : undefined}
                   onClick={() => setOpen(false)}
                 >
@@ -193,15 +233,39 @@ export function Portal({
               >
                 <RefreshCw className={busy ? "spin" : ""} />
               </button>
-              <a
-                className="icon bell"
-                aria-label={"Notifications, " + unread + " unread"}
-                href="#notifications"
-              >
-                <Bell />
-                {!!unread && <i />}
-              </a>
-              <a className="identity" href="#profile">
+              <div className="bell-wrap">
+                <button
+                  className="icon bell"
+                  aria-expanded={inbox}
+                  aria-label={"Notifications, " + unread + " unread"}
+                  onClick={() => toggle(!inbox)}
+                >
+                  <Bell />
+                  {unread > 0 && <i />}
+                </button>
+                {inbox && (
+                  <section
+                    className="panel popover"
+                    aria-label="Recent notifications"
+                  >
+                    <header className="row">
+                      <h2>Notifications</h2>
+                      <button
+                        className="icon"
+                        onClick={() => toggle(false)}
+                        aria-label="Close notifications"
+                      >
+                        <X />
+                      </button>
+                    </header>
+                    <Notifications compact />
+                    <a href="#/notifications" onClick={() => toggle(false)}>
+                      View notification center
+                    </a>
+                  </section>
+                )}
+              </div>
+              <a className="identity" href="#/profile">
                 <span className="avatar">
                   {me.name
                     .split(" ")
@@ -211,7 +275,7 @@ export function Portal({
                 </span>
                 <span>
                   {me.name}
-                  <small>{me.id}</small>
+                  <small>{me.university_id}</small>
                 </span>
               </a>
             </div>
@@ -220,7 +284,7 @@ export function Portal({
             <div className="row heading">
               <h1 tabIndex={-1} ref={title}>
                 {page === "home"
-                  ? "Welcome, " + me.name.split(" ")[0]
+                  ? "Welcome, " + (me.first_name || me.name.split(" ")[0])
                   : pages[page][0]}
               </h1>
               {page === "home" ? (
@@ -232,15 +296,13 @@ export function Portal({
                   })}
                 </time>
               ) : (
-                !["profile", "notifications"].includes(page) && (
-                  <button
-                    className="icon"
-                    aria-label="Print"
-                    onClick={() => window.print()}
-                  >
-                    <Printer />
-                  </button>
-                )
+                <button
+                  className="icon"
+                  aria-label="Print"
+                  onClick={() => window.print()}
+                >
+                  <Printer />
+                </button>
               )}
             </div>
             {error && (
@@ -257,10 +319,24 @@ export function Portal({
               <Profile />
             ) : page === "notifications" ? (
               <Notifications />
-            ) : me.kind === "ADMIN" ? (
-              <Admin page={page} />
+            ) : page === "accounts" ? (
+              <People />
+            ) : page === "catalog" ? (
+              <Catalog />
+            ) : page === "calendar" ? (
+              <Calendar />
+            ) : page === "scheduling" ? (
+              <Scheduling />
+            ) : page === "enrollment" || page === "enrollments" ? (
+              <EnrollmentPage />
+            ) : page === "records" || page === "grades" ? (
+              <Records />
+            ) : page === "activity" ? (
+              <Activity />
+            ) : page === "corrections" ? (
+              <Corrections />
             ) : (
-              <Academic page={page} />
+              <Teaching mode={page} />
             )}
           </div>
         </main>

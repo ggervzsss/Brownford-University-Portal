@@ -57,58 +57,206 @@ test("sign in, gallery, accessible dashboard and mobile navigation", async ({
   await page.getByLabel("Open navigation").click();
   await page.getByRole("link", { name: "Grades", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Grades" })).toBeVisible();
-  await expect(page.getByText("1.50")).toBeVisible();
+  await expect(
+    page.getByText("Grades appear after faculty publication."),
+  ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
 });
-test("registrar creates student, student requests a class, registrar approves and faculty publishes", async ({
+test("publish a two-term curriculum and progress from registration to released results", async ({
   page,
 }) => {
-  const id = "S-" + Date.now();
-  const name = "Demo " + id;
-  await login(page, "admin");
-  await page.getByText("Academic catalog", { exact: true }).click();
-  await expect(page.getByRole("columnheader", { name: "Name" })).toBeVisible();
-  await page.getByRole("button", { name: "Extra meetings" }).click();
-  await page.getByRole("button", { name: "Add extra meeting" }).click();
-  await expect(page.getByRole("dialog").getByLabel("Offering")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByText("People", { exact: true }).click();
-  await page.getByRole("button", { name: "Add account" }).click();
+  test.setTimeout(150000);
+  const seed = Date.now().toString().slice(-8);
+  const code = "QA" + seed,
+    course = "C" + seed,
+    next = "N" + seed,
+    plan = "P" + seed,
+    section = "A" + seed;
+  const teacher = "fac" + seed,
+    student = "stu" + seed;
   const dialog = page.getByRole("dialog");
-  await dialog.locator("[name=id]").fill(id);
-  await dialog.locator("[name=name]").fill(name);
-  await dialog.locator("[name=email]").fill(id + "@example.org");
-  await dialog.locator("[name=kind]").selectOption("STUDENT");
-  await dialog.locator("[name=program]").selectOption("BSCS");
-  await dialog.locator("[name=password]").fill(password);
-  await dialog.getByRole("button", { name: "Save account" }).click();
-  await expect(dialog).toHaveCount(0);
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const nav = (name: string) =>
+    page
+      .getByRole("navigation")
+      .getByRole("link", { name, exact: true })
+      .click();
+  const field = (name: string) => dialog.locator("[name=" + name + "]");
+  async function done(name = "Save changes") {
+    await dialog.getByRole("button", { name, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  }
+  async function file(name: string, format: string) {
+    const result = page.waitForEvent("download");
+    await button("Download " + name + " " + format).click();
+    const download = await result;
+    expect(download.suggestedFilename()).toMatch(
+      new RegExp("[.]" + format + "$", "i"),
+    );
+    expect(await download.failure()).toBeNull();
+    const stream = await download.createReadStream();
+    let size = 0;
+    for await (const chunk of stream) size += chunk.length;
+    expect(size).toBeGreaterThan(50);
+  }
+  page.on("pageerror", (e) => {
+    throw e;
+  });
+  await login(page, "admin");
+  await nav("Academic catalog");
+  await button("New program").click();
+  await field("id").fill(code);
+  await field("name").fill("Applied Sciences " + seed);
+  await field("required_units").fill("6");
+  await done();
+  await button("Courses").click();
+  for (const id of [course, next]) {
+    await button("New course").click();
+    await field("id").fill(id);
+    await field("name").fill("Foundations " + id);
+    if (id === next) {
+      await button("+ Add requirement").click();
+      await field("needed0").selectOption(course);
+    }
+    await done();
+  }
+  await button("Curricula").click();
+  await button("New curriculum").click();
+  await field("id").fill(plan);
+  await field("name").fill("Science " + seed);
+  await field("effective").fill("2026");
+  await field("program").selectOption(code);
+  await done("Save draft");
+  await page
+    .getByRole("row")
+    .filter({ hasText: plan })
+    .getByText("View plan")
+    .click();
+  for (const [term, id] of [
+    ["1", course],
+    ["2", next],
+  ]) {
+    await page.locator("select[name=course]").selectOption(id);
+    await page.locator("select[name=semester]").selectOption(term);
+    await button("Assign course").click();
+    await expect(
+      page.getByRole("cell", { name: id, exact: true }),
+    ).toBeVisible();
+  }
+  await button("Activate curriculum").click();
+  await done("Confirm");
+  await expect(button("New curriculum")).toBeVisible();
+  await nav("Sections & schedules");
+  await button("New section").click();
+  await field("id").fill(section);
+  await field("period").selectOption("2026-1");
+  await field("curriculum").selectOption(plan);
+  await done();
+  await nav("People");
+  for (const [kind, username] of [
+    ["FACULTY", teacher],
+    ["STUDENT", student],
+  ]) {
+    await button("Add account").click();
+    await field("first_name").fill("Demo");
+    await field("last_name").fill(username);
+    await field("username").fill(username);
+    await field("email").fill(username + "@example.org");
+    await field("password").fill(password);
+    await field("kind").selectOption(kind);
+    if (kind === "STUDENT") {
+      await field("program").selectOption(code);
+      await field("admission").fill("2026");
+    }
+    await done("Create account");
+  }
+  await nav("Sections & schedules");
+  await button(section).click();
+  await button("Assign").click();
+  await field("faculty").selectOption({
+    label:
+      "Demo " +
+      teacher +
+      " · " +
+      (await field("faculty")
+        .locator("option")
+        .filter({ hasText: teacher })
+        .innerText()
+        .then((t) => t.split(" · ")[1])),
+  });
+  await field("room0").fill("Room " + seed);
+  await field("starts0").fill("10:00");
+  await field("ends0").fill("11:00");
+  await done("Save schedule");
+  await expect(page.getByText("1 of 1 staffed")).toBeVisible();
   await logout(page);
-  await login(page, id);
-  await page.getByText("View enrollment").click();
-  await page.getByRole("button", { name: "Submit enrollment" }).click();
-  await expect(page.getByText("Request in review")).toBeVisible();
+  await login(page, student);
+  await nav("Enrollment");
+  await button("View courses").click();
+  await page.getByRole("checkbox").check();
+  await button("Review enrollment").click();
+  await done("Submit request");
+  await expect(page.locator("td .status")).toHaveText("Pending");
   await logout(page);
   await login(page, "admin");
-  await page.getByText("Review requests").click();
-  const row = page.locator(".review").filter({ hasText: name });
-  await row.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(row).toHaveCount(0);
+  await nav("Enrollments");
+  await page.getByPlaceholder("Search records").fill(student);
+  await page
+    .getByRole("row")
+    .filter({ hasText: student })
+    .getByText("Review")
+    .click();
+  await expect(page.getByText("Previous results")).toBeVisible();
+  await button("Approve enrollment").click();
+  await done("Confirm");
+  await expect(page.locator("td .status")).toHaveText("Approved");
   await logout(page);
-  await login(page, "faculty");
-  await page.getByText("Grading sheet", { exact: true }).click();
-  const grade = page.getByRole("row").filter({ hasText: name });
-  await grade.locator("select").first().selectOption("1.50");
-  await grade.locator("select").last().selectOption("2.00");
-  await grade.getByText("Publish").click();
+  await login(page, student);
+  await nav("Schedule");
+  await expect(page.getByText("Room " + seed)).toBeVisible();
+  await file("Certificate of Registration", "PDF");
+  await logout(page);
+  await login(page, teacher);
+  await nav("Class lists");
   await expect(
-    grade.getByText("1.75", { exact: true }).filter({ visible: true }),
+    page.getByRole("cell", { name: "Demo " + student }),
+  ).toBeVisible();
+  await file("Class list", "XLSX");
+  await page.getByText("Open grading sheet").click();
+  await page.getByLabel("Demo " + student + " midterm").selectOption("1.50");
+  await page.getByLabel("Demo " + student + " finals").selectOption("1.75");
+  await expect(page.getByText("1.625", { exact: true })).toBeVisible();
+  await button("Save draft").click();
+  await expect(page.getByText("Draft saved")).toBeVisible();
+  await button("Submit grades").click();
+  await button("Publish grades").click();
+  await done("Confirm");
+  await expect(page.locator("td .status")).toHaveText("Published");
+  await logout(page);
+  await login(page, student);
+  await expect(
+    page.getByText("Grade released for " + course + "."),
+  ).toBeVisible();
+  await nav("Grades");
+  await expect(page.getByText("Passed")).toBeVisible();
+  await expect(page.getByText("1.63", { exact: true })).toBeVisible();
+  await file("Academic history", "CSV");
+  await nav("Enrollment");
+  await expect(
+    page.getByText(/Next required load · Year 1 · Second semester/),
   ).toBeVisible();
   await logout(page);
-  await login(page, id);
-  await page.getByRole("link", { name: "Grades", exact: true }).click();
+  await login(page, "admin");
+  await nav("Student records");
+  await page.getByLabel("Find student").fill(student);
+  await page
+    .locator("select[name=account] option")
+    .filter({ hasText: student })
+    .waitFor({ state: "attached" });
+  await page.locator("select[name=account]").selectOption({ index: 1 });
   await expect(page.getByText("Passed")).toBeVisible();
-  await expect(page.getByText("1.75", { exact: true })).toBeVisible();
+  await logout(page);
 });
