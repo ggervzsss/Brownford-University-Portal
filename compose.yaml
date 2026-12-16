@@ -1,11 +1,20 @@
 name: brownford
+x-runtime: &runtime
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "4"
 services:
   db:
+    <<: *runtime
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: portal
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: brownford
+      TZ: ${PORTAL_ZONE:-Asia/Manila}
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:
@@ -14,13 +23,18 @@ services:
       timeout: 4s
       retries: 15
   backend:
+    <<: *runtime
     build: ./backend
     environment:
       DB_URL: jdbc:postgresql://db:5432/brownford
       DB_PASSWORD: ${DB_PASSWORD}
       PORTAL_DEMO: ${PORTAL_DEMO:-false}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TZ: ${PORTAL_ZONE:-Asia/Manila}
+      PRESIDENT_THRESHOLD: ${PRESIDENT_THRESHOLD:-1.50}
+      DEAN_THRESHOLD: ${DEAN_THRESHOLD:-1.75}
+      GOOD_THRESHOLD: ${GOOD_THRESHOLD:-3.00}
     depends_on:
       db:
         condition: service_healthy
@@ -28,13 +42,20 @@ services:
       test: ["CMD", "wget", "-Y", "off", "-q", "-O", "-", "http://127.0.0.1:8090/actuator/health"]
       interval: 5s
       timeout: 4s
-      retries: 20
+      retries: 30
   frontend:
+    <<: *runtime
     build: ./frontend
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "${PORT:-3000}:80"
+      - "127.0.0.1:${PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
 volumes:
   database:
+

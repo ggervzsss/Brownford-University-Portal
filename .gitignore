@@ -19,3 +19,4 @@
 *.p12
 **/.venv/
 **/private-import/
+!/.env.production.example

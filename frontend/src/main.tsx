@@ -1,6 +1,6 @@
 import "./base.css";
 import { createRoot } from "react-dom/client";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Login } from "./Login";
 import { request, session, type Workspace } from "./api";
 import "./portal.css";
@@ -12,7 +12,7 @@ const client = new QueryClient({
     queries: { retry: false, staleTime: 15000, refetchOnWindowFocus: false },
   },
 });
-import { Portal } from "./Portal";
+const Portal=lazy(()=>import("./Portal").then(m=>({default:m.Portal})))
 
 function App() {
   const [data, setData] = useState<Workspace>();
@@ -55,7 +55,7 @@ function App() {
   if (demo === undefined)
     return <main className="loading">Opening Brownford…</main>;
   if (!data) return <Login demo={demo} refresh={refresh} />;
-  return <Portal data={data} refresh={refresh} />;
+  return <Suspense fallback={<main className="loading">Opening your portal…</main>}><Portal data={data} refresh={refresh} /></Suspense>;
 }
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
