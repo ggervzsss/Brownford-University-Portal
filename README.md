@@ -1,37 +1,58 @@
 # Brownford University Portal
 
-A Spring Boot and React application for course registration, academic records and faculty grading.
+[![Verify portal](https://github.com/ggervzsss/Brownford-University-Portal/actions/workflows/verify.yml/badge.svg)](https://github.com/ggervzsss/Brownford-University-Portal/actions/workflows/verify.yml)
 
-![Sign-in with the original Brownford campus at sunset](frontend/docs/login.jpg)
+A student information system for registration, academic planning, schedules, grading and student records. This repository is independent of the original Thymeleaf application.
 
-## Run the demo
+![Brownford sign-in and the original campus at sunset](frontend/docs/login.jpg)
 
-Install Docker with Compose v2. From the repository root, run
+## Run a local demonstration
+
+Install Docker Engine or Docker Desktop with Compose v2. From the repository root run
 
 ```sh
-docker compose --env-file .env.example up --build -d --wait
+docker compose --env-file .env.example up -d --build --wait --wait-timeout 200
 ```
 
-Open [localhost:3000](http://localhost:3000). The first build downloads the JDK, Node, Nginx and PostgreSQL images. Set `PORT` to use another port. Stop with `docker compose --env-file .env.example down`. The named database volume persists.
+Open [localhost:3000](http://localhost:3000). Only the web service binds to the host. Set PORT for an alternate port. Stop with `docker compose --env-file .env.example down`. The named PostgreSQL volume persists across restarts.
 
-The demo uses fictional records. All four sign-ins below use `Brownford!26`. These credentials are public. **Keep the demo isolated from real student data.**
+The demonstration uses fictional people. All sign-ins below use `Brownford!26`. Keep this database isolated from institutional data.
 
-| Sign-in | What to try |
+| Sign-in | Suggested workflow |
 | --- | --- |
-| `student` | Check a weekly timetable, midterm grade, enrollment history and notifications. |
-| `newstudent` | Request enrollment in CS-1A and select courses. |
-| `admin` | Review the request under Enrollments. Manage people, courses, curricula, schedules, student records, workloads and announcements. |
-| `faculty` | Open the CS101 class list, then publish a midterm and finals mark on the grading sheet. |
+| newstudent | Review all four required courses in CS-1A and submit an enrollment request |
+| admin | Review the student record and approve the request. Open Sections & schedules for assignments or Academic catalog for unit reconciliation |
+| faculty | Open CS101, save marks, submit and publish them. This instructor also teaches CS102 |
+| F-26-0002 | Grade the other two classes in CS-1A |
+| student | Check the schedule, download registration and view released grades |
 
-Sign back in as the student to see the grade and notification. Use the refresh button to fetch changes made in another session.
+![Student overview](frontend/docs/dashboard.jpg)
 
-![Student overview with class times and notifications](frontend/docs/dashboard.jpg)
+[Mobile sign-in](frontend/docs/phone.jpg) · [Mobile dashboard](frontend/docs/phoneDash.jpg) · [Catalog reconciliation](frontend/docs/catalog.jpg) · [Section planner](frontend/docs/planner.jpg) · [Grading sheet](frontend/docs/grading.jpg)
 
-[Phone sign-in](frontend/docs/phone.jpg) · [Phone dashboard](frontend/docs/phoneDash.jpg) · [Visual decisions](DESIGN.md)
+## Capabilities
 
-## Local development
+- Administrators maintain people, generated university IDs, cohorts, programs, curriculum versions, dependencies, periods, room schedules and faculty assignments. They can process independent batches, record credits and exceptions, review corrections and inspect audit events.
+- Faculty see term-specific workloads, meetings, class lists and grade sheets. Submitted grades are locked. Publication and correction are separate audited actions.
+- Students see their own records, request enrollment, read decisions, review prior grades, track curriculum progress and download registration, grade and performance reports.
+- All roles have a personal notification center, contact details, password changes and sign-out. Downloads are generated from authorized data in PDF, CSV or XLSX format.
 
-Use JDK 21 and Node 24. The Maven wrapper and npm lockfile are included. Start the two applications in separate terminals.
+## Technology and repository layout
+
+| Directory | Contents |
+| --- | --- |
+| backend | Java 21, Spring Boot 3.5, Spring Security, JDBC, Bean Validation, Flyway, Actuator, OpenAPI and Maven Wrapper |
+| backend/migration | Independent Python migration utility and synthetic fixture |
+| frontend | React, strict TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod, Lucide, local fonts, original PNG and WebP assets |
+| docs | Domain rules, schema diagrams, guides and deployment procedures |
+| .agents/skills | Versioned Codex design resources |
+| .github/workflows | Backend, PostgreSQL, browser and Docker checks |
+
+The backend is a modular monolith. The browser uses role-scoped REST resources with HTTP-only session cookies and CSRF protection. Nginx serves the production frontend and proxies the API. Compose uses PostgreSQL 17. Use the authenticated administrator route `/api/admin/openapi` for the generated API description.
+
+## Local development and checks
+
+Use JDK 21 and Node.js 24. Start the applications in separate terminals.
 
 ```sh
 cd backend
@@ -44,33 +65,34 @@ npm ci
 npm run dev
 ```
 
-On Windows, set `$env:PORTAL_DEMO = "true"` in PowerShell and run `.\mvnw.cmd spring-boot:run`. Vite serves port 3000 and proxies `/api` to 8090. Local development defaults to a persistent H2 file under `backend/data-local`. Compose uses PostgreSQL 17 with the same Flyway migrations. Use separate databases for demo and non-demo runs.
+For Windows PowerShell use `$env:PORTAL_DEMO = "true"` and `.\\mvnw.cmd spring-boot:run`. Vite uses port 3000 and proxies /api to localhost:8090. Local Java development uses a persistent H2 database in backend/data-local by default. Set DB_URL, DB_USER and DB_PASSWORD to use a separate PostgreSQL database.
 
-## Verify changes
-
-- In `backend`, run `./mvnw verify` for the Spring integration suite. It uses an isolated in-memory database.
-- In `frontend`, run `npm ci` and `npm run build` to type-check and build the production bundle.
-- With a disposable demo running, use `npx playwright install chromium` then `npm test` in `frontend`. Set `CHROMIUM` to an existing browser executable if needed. Set `PORTAL_URL` to test a different origin. Tests create a student, enrollment and grade. They include automated accessibility checks on sign-in and the student dashboard.
-
-## Architecture
-
-- **backend** contains the Spring Boot REST API, Spring Security session handling, JDBC queries, transactions and Flyway migrations. The browser gets a CSRF token from `GET /api/session` and sends it on writes. Passwords use BCrypt. Changes to passwords and account status invalidate earlier sessions.
-- **frontend** contains React, TypeScript, Vite, locally hosted fonts and the original campus and identity assets with WebP variants. Nginx serves the production build and proxies API requests on the same origin. Only the web service exposes a host port in Compose.
-- **Academic records** link a program to a curriculum, a study plan and a section for a particular term. Each class assignment connects a section, course and instructor. Extra meetings support classes with multiple weekly sessions. Scheduling checks instructor, section and room overlaps.
-- **Enrollment** verifies eligibility, capacity, term order and course dependencies. Approval checks capacity again. A database lock serializes enrollment and catalog writes. A student can advance once every enrolled course has a final result.
-- **Grading** restricts access to assigned instructors. Numeric midterm and finals marks have equal weight. The portal preserves INC and DRP and excludes them from the unit-weighted average. Grade publication and enrollment decisions update the recipient’s inbox in the same transaction.
-
-## Start a separate non-demo instance
-
-Use a fresh database. Changing the demo flag on a seeded database leaves its demo accounts in place. Create an untracked `.env` with a new random `DB_PASSWORD`, `PORTAL_DEMO=false`, and a unique `ADMIN_PASSWORD` of at least 12 characters. Use a distinct Compose project name and available host port.
+In backend run `./mvnw verify` to test and package the executable JAR. In frontend run
 
 ```sh
-docker compose -p brownford-live --env-file .env up -d --build --wait
+npm run typecheck
+npm run lint
+npm run unit
+npm run build
+npx playwright install chromium
+npm test
 ```
 
-On first startup the application creates the `admin` account. Change its password, remove the bootstrap password from the deployment configuration and recreate the backend. Configure HTTPS and `COOKIE_SECURE=true` before any public use. Keep secrets outside Git. Set up backups, access monitoring and sign-in rate limits at the deployment boundary. Sessions are local to the backend process.
+Playwright requires a running disposable demo. It creates and publishes fictional academic transactions. See [testing](docs/testing.md) for PostgreSQL, migration, browser and accessibility commands.
 
-This is a new schema. No previous user credentials, database dumps or student records are included. Importing legacy records requires a separately validated data mapping. The current workspace endpoint returns role-scoped collections together, so test expected enrollment volume before a campus-wide rollout.
+## Before institutional use
+
+The reference migration restores five programs, 99 courses, five curricula, 123 placements and five initial sections. Demonstration records are separate. Five unit totals disagree and 11 source requirements fall in the same semester. Review [academic policies and reconciliation](docs/academic-rules.md) before rollout. Real student records are not bundled.
+
+Use a fresh project and protected settings based on `.env.production.example`. Set independent secrets, provision HTTPS, verify restoration and remove the bootstrap password after initial setup. Do not convert a demonstration database into production by changing the demo flag. If startup fails inspect `docker compose --env-file .env.example logs --tail 100` locally. Check free ports, database health, the correct volume and required environment variables.
+
+- [Architecture, database and authorization](docs/architecture.md)
+- [Administrator, faculty and student guides](docs/guides.md)
+- [MySQL import and rollback](docs/migration.md)
+- [Linux deployment, backup and recovery](docs/deployment.md)
+- [Verification and limitations](docs/testing.md)
+- [Legacy workflow evidence and parity](FEATURE_PARITY.md)
+- [Product](PRODUCT.md) and [design](DESIGN.md)
 
 ## Project skills
 
