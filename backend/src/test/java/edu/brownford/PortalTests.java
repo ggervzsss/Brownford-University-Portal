@@ -7,6 +7,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import edu.brownford.grades.Grading;
+import edu.brownford.records.Performance;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -16,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(
     properties = {
-      "spring.datasource.url=jdbc:h2:mem:tests;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE",
+      "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:tests;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}",
       "portal.demo=true"
     })
 @AutoConfigureMockMvc
@@ -27,11 +29,11 @@ class PortalTests {
 
   @Test
   void rolesAndPrivacy() throws Exception {
-    api.perform(get("/api/workspace")).andExpect(status().isUnauthorized());
-    api.perform(get("/api/workspace").with(user("student").roles("STUDENT")))
+    api.perform(get("/api/me")).andExpect(status().isUnauthorized());
+    api.perform(get("/api/me").with(user("student").roles("STUDENT")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.accounts").doesNotExist())
-        .andExpect(jsonPath("$.me.password_hash").doesNotExist())
+        .andExpect(jsonPath("$.password_hash").doesNotExist())
         .andExpect(content().string(not(containsString("Marco Reyes"))));
     api.perform(
             put("/api/admin/enrollments/S-26-00003/APPROVED")
@@ -51,7 +53,7 @@ class PortalTests {
                 .contentType("application/json")
                 .content(
                     """
-                    {"section":"CS-1A","offerings":["CS102"]}
+                    {"section":"CS-1A","offerings":["CS102","MTH101","GE101","CS101"]}
                     """))
         .andExpect(status().isOk());
     var id = r.one("select id from enrollments where student='newstudent'").get("id");
@@ -60,20 +62,29 @@ class PortalTests {
                 .with(csrf())
                 .with(user("admin").roles("ADMIN")))
         .andExpect(status().isOk());
-    var reg = r.one("select id from registrations where enrollment=?", id).get("id");
-    api.perform(
-            put("/api/faculty/grades/" + reg)
-                .with(csrf())
-                .with(user("faculty").roles("FACULTY"))
-                .contentType("application/json")
-                .content(
-                    """
-                    {"midterm":"1.50","finals":"1.75"}
-                    """))
-        .andExpect(status().isOk());
+    var reg =
+        r.one("select id from registrations where enrollment=? and offering='CS102'", id).get("id");
+    for (var row : r.rows("select id,offering from registrations where enrollment=?", id)) {
+      String teacher =
+          String.valueOf(row.get("offering")).startsWith("CS") ? "faculty" : "F-26-0002";
+      int revision = 0;
+      for (String state : new String[] {"DRAFT", "SUBMITTED", "PUBLISHED"}) {
+        api.perform(
+                put("/api/faculty/grades")
+                    .with(csrf())
+                    .with(user(teacher).roles("FACULTY"))
+                    .contentType("application/json")
+                    .content(
+                        """
+                        {"state":"%s","entries":[{"id":"%s","revision":%d,"midterm":"1.50","finals":"1.75"}]}
+                        """
+                            .formatted(state, row.get("id"), revision++)))
+            .andExpect(status().isOk());
+      }
+    }
     assertThat(r.one("select result from registrations where id=?", reg).get("result"))
         .isEqualTo("1.63");
-    assertThat(r.count("select count(*) from notices where recipient='newstudent'")).isEqualTo(2);
+    assertThat(r.count("select count(*) from notices where recipient='newstudent'")).isEqualTo(6);
     api.perform(
             post("/api/student/enrollments")
                 .with(csrf())
@@ -89,13 +100,13 @@ class PortalTests {
   @Test
   void onlyAssignedFacultyCanGrade() throws Exception {
     api.perform(
-            put("/api/faculty/grades/studentMTH101")
+            put("/api/faculty/grades")
                 .with(csrf())
                 .with(user("faculty").roles("FACULTY"))
                 .contentType("application/json")
                 .content(
                     """
-                    {"midterm":"1.50","finals":"1.75"}
+                    {"state":"DRAFT","entries":[{"id":"studentMTH101","revision":0,"midterm":"1.50","finals":"1.75"}]}
                     """))
         .andExpect(status().isNotFound());
   }
@@ -113,13 +124,13 @@ class PortalTests {
   @Test
   void scheduleConflictsAreRejected() throws Exception {
     api.perform(
-            post("/api/admin/catalog/offerings")
+            put("/api/admin/catalog/offerings")
                 .with(csrf())
                 .with(user("admin").roles("ADMIN"))
                 .contentType("application/json")
                 .content(
                     """
-                    {"id":"extra","section_id":"CS-1B","course":"CS101","faculty":"faculty","weekday":1,"starts":"09:45","ends":"11:00","room":"Lab 204"}
+                    {"id":"extra","section_id":"CS-1B","course":"CS101","faculty":"faculty","slots":[{"weekday":1,"starts":"09:45","ends":"11:00","room":"Lab 204"}]}
                     """))
         .andExpect(status().isConflict());
   }
@@ -142,30 +153,30 @@ class PortalTests {
   void specialMarks() {
     assertThat(new Grading.Marks("INC", "2.00").result()).isEqualTo("INC");
     assertThat(new Grading.Marks("1.00", "DRP").result()).isEqualTo("DRP");
-    assertThat(Grading.passed("INC")).isFalse();
-    assertThat(Grading.passed("5.00")).isFalse();
+    assertThat(Performance.passed("INC")).isFalse();
+    assertThat(Performance.passed("5.00")).isFalse();
   }
 
   @Test
   void extraMeetingsAreValidatedAgainstEveryOtherSlot() throws Exception {
     api.perform(
-            post("/api/admin/catalog/meetings")
+            put("/api/admin/catalog/offerings")
                 .with(csrf())
                 .with(user("admin").roles("ADMIN"))
                 .contentType("application/json")
                 .content(
                     """
-                    {"id":"extra","offering":"CS101","weekday":4,"starts":"09:45","ends":"11:00","room":"Lab 204"}
+                    {"section_id":"CS-1A","course":"CS101","faculty":"faculty","slots":[{"weekday":1,"starts":"09:00","ends":"10:00","room":"A"},{"weekday":4,"starts":"09:45","ends":"11:00","room":"Lab 204"}]}
                     """))
         .andExpect(status().isOk());
     api.perform(
-            post("/api/admin/catalog/meetings")
+            put("/api/admin/catalog/offerings")
                 .with(csrf())
                 .with(user("admin").roles("ADMIN"))
                 .contentType("application/json")
                 .content(
                     """
-                    {"id":"overlap","offering":"CS102","weekday":4,"starts":"10:00","ends":"11:00","room":"Lab 204"}
+                    {"section_id":"CS-1A","course":"CS102","faculty":"faculty","slots":[{"weekday":4,"starts":"10:00","ends":"11:00","room":"Lab 204"}]}
                     """))
         .andExpect(status().isConflict());
   }
@@ -191,6 +202,6 @@ class PortalTests {
                     {"current":"Brownford!26","password":"a-new-password"}
                     """))
         .andExpect(status().isOk());
-    api.perform(get("/api/workspace").session(session)).andExpect(status().isUnauthorized());
+    api.perform(get("/api/me").session(session)).andExpect(status().isUnauthorized());
   }
 }

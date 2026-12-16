@@ -22,9 +22,16 @@ class Errors {
 
   @ExceptionHandler(MethodArgumentNotValidException.class)
   ProblemDetail invalid(MethodArgumentNotValidException e) {
-    var error = e.getBindingResult().getFieldError();
-    return ProblemDetail.forStatusAndDetail(
-        HttpStatus.BAD_REQUEST,
-        error == null ? "Check the form." : error.getField() + " " + error.getDefaultMessage());
+    var fields = new java.util.LinkedHashMap<String, String>();
+    for (var field : e.getBindingResult().getFieldErrors())
+      fields.putIfAbsent(field.getField(), field.getDefaultMessage());
+    var detail =
+        ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            fields.isEmpty()
+                ? "Check the form."
+                : fields.entrySet().iterator().next().toString().replace('=', ' '));
+    detail.setProperty("fields", fields);
+    return detail;
   }
 }
