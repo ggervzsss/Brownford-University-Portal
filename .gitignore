@@ -1,0 +1,11 @@
+**/node_modules/
+**/dist/
+**/target/
+**/.env
+**/data-local/
+**/test-results/
+**/playwright-report/
+**/__pycache__/
+*.log
+.idea/
+.DS_Store
